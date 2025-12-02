@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auditoría Pre-Censo vs HVP v2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-gray-100 p-10 font-sans">
+
+    <div class="max-w-3xl mx-auto bg-white p-8 rounded-lg shadow-lg">
+        <h1 class="text-3xl font-bold mb-6 text-blue-800 border-b pb-2">Auditoría: Pre-Censo vs HVP</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+                <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">1. Reporte HVP (.xlsx/.csv)</label>
+                <input type="file" id="fileHVP" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" accept=".xlsx, .csv" />
+            </div>
+            <div>
+                <label class="block text-gray-700 font-bold mb-2 text-sm uppercase">2. Pre-Censo (.xlsx/.csv)</label>
+                <input type="file" id="filePreCenso" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100" accept=".xlsx, .csv" />
+            </div>
+        </div>
+
+        <div class="bg-gray-50 p-4 rounded-md border border-gray-200 mb-6">
+            <h3 class="text-gray-700 font-bold mb-3 text-sm flex items-center">
+                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                CAMPOS A COMPARAR
+            </h3>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="chkMujeres" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="text-gray-700 text-sm">Mujeres</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="chkHombres" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="text-gray-700 text-sm">Hombres</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="chkMesas" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="text-gray-700 text-sm">Mesas</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="chkDireccion" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="text-gray-700 text-sm">Dirección</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="chkNombre" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="text-gray-700 text-sm">Nombre Puesto</span>
+                </label>
+            </div>
+        </div>
+
+        <button onclick="procesarArchivos()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded shadow transition duration-200 flex justify-center items-center">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            EJECUTAR CRUCE Y DESCARGAR
+        </button>
+
+        <div id="status" class="mt-4 text-center text-sm font-medium text-gray-500 min-h-[20px]"></div>
+    </div>
+
+    <script>
+        // Configuración de columnas (Ajustar según tus excels reales)
+        const CONFIG = {
+            HVP: { 
+                ID_KEY: 'CÓDIGO COMPLETO', 
+                DIR: 'DIRECCIÓN', 
+                NOMBRE: 'NOMBRE PUESTO', 
+                MESAS: 'MESAS', 
+                MUJERES: 'MUJERES', 
+                HOMBRES: 'HOMBRES' 
+            },
+            PRE: {
+                DIR: 'dirección',
+                NOMBRE: 'puesto',
+                MESAS: 'mesas',
+                MUJERES: 'mujeres',
+                HOMBRES: 'hombres'
+            }
+        };
+
+        const leerArchivo = (file) => {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const jsonData = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+                        resolve(jsonData);
+                    } catch (err) { reject(err); }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        };
+
+        async function procesarArchivos() {
+            const fileInputHVP = document.getElementById('fileHVP');
+            const fileInputPre = document.getElementById('filePreCenso');
+            const statusDiv = document.getElementById('status');
+
+            // Leer estado de los checkboxes
+            const opciones = {
+                mujeres: document.getElementById('chkMujeres').checked,
+                hombres: document.getElementById('chkHombres').checked,
+                mesas: document.getElementById('chkMesas').checked,
+                direccion: document.getElementById('chkDireccion').checked,
+                nombre: document.getElementById('chkNombre').checked
+            };
+
+            if (!fileInputHVP.files[0] || !fileInputPre.files[0]) {
+                alert("⚠️ Por favor carga ambos archivos.");
+                return;
+            }
+
+            statusDiv.innerText = "⏳ Leyendo archivos... por favor espera.";
+            statusDiv.className = "mt-4 text-center text-sm font-medium text-blue-600";
+
+            try {
+                const [dataHVP, dataPreCenso] = await Promise.all([
+                    leerArchivo(fileInputHVP.files[0]),
+                    leerArchivo(fileInputPre.files[0])
+                ]);
+
+                statusDiv.innerText = "🔍 Analizando " + dataPreCenso.length + " registros...";
+
+                // Indexar HVP
+                const mapaHVP = {};
+                dataHVP.forEach(row => {
+                    // Busca la columna por nombre exacto o intenta variaciones comunes si no la encuentra
+                    let val = row[CONFIG.HVP.ID_KEY] || row['CODIGO'] || row['ID'];
+                    let codigo = String(val || '').trim().padStart(9, '0');
+                    mapaHVP[codigo] = row;
+                });
+
+                // Comparar
+                const resultado = dataPreCenso.map(row => {
+                    // Generar llave compuesta (Ajustar nombres de col si cambian en Pre-Censo)
+                    const dd = String(row['dd'] || row['DD'] || '').trim().padStart(2, '0');
+                    const mm = String(row['mm'] || row['MM'] || '').trim().padStart(3, '0');
+                    const zz = String(row['zz'] || row['ZZ'] || '').trim().padStart(2, '0');
+                    const pp = String(row['pp'] || row['PP'] || '').trim().padStart(2, '0');
+                    const llave = `${dd}${mm}${zz}${pp}`;
+
+                    const hvpMatch = mapaHVP[llave];
+                    
+                    let estado = "NUEVO EN PRE-CENSO";
+                    let hayCambio = false;
+                    let listaCambios = [];
+
+                    // Variables para valores originales
+                    let orig_dir = "", orig_nom = "", orig_mesas = "", orig_muj = "", orig_hom = "";
+
+                    if (hvpMatch) {
+                        estado = "EXISTE";
+                        const norm = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); // Normalizar espacios
+
+                        // 1. Mujeres
+                        orig_muj = hvpMatch[CONFIG.HVP.MUJERES] || 0;
+                        if (opciones.mujeres && String(row[CONFIG.PRE.MUJERES]) !== String(orig_muj)) {
+                            listaCambios.push(`Mujeres (${orig_muj} -> ${row[CONFIG.PRE.MUJERES]})`);
+                        }
+
+                        // 2. Hombres
+                        orig_hom = hvpMatch[CONFIG.HVP.HOMBRES] || 0;
+                        if (opciones.hombres && String(row[CONFIG.PRE.HOMBRES]) !== String(orig_hom)) {
+                            listaCambios.push(`Hombres (${orig_hom} -> ${row[CONFIG.PRE.HOMBRES]})`);
+                        }
+
+                        // 3. Mesas
+                        orig_mesas = hvpMatch[CONFIG.HVP.MESAS] || 0;
+                        if (opciones.mesas && String(row[CONFIG.PRE.MESAS]) !== String(orig_mesas)) {
+                            listaCambios.push(`Mesas (${orig_mesas} -> ${row[CONFIG.PRE.MESAS]})`);
+                        }
+
+                        // 4. Dirección
+                        orig_dir = hvpMatch[CONFIG.HVP.DIR] || '';
+                        if (opciones.direccion && norm(row[CONFIG.PRE.DIR]) !== norm(orig_dir)) {
+                            listaCambios.push("Dirección");
+                        }
+
+                        // 5. Nombre
+                        orig_nom = hvpMatch[CONFIG.HVP.NOMBRE] || '';
+                        if (opciones.nombre && norm(row[CONFIG.PRE.NOMBRE]) !== norm(orig_nom)) {
+                            listaCambios.push("Nombre Puesto");
+                        }
+
+                        if (listaCambios.length > 0) hayCambio = true;
+                    }
+
+                    return {
+                        ...row,
+                        'LLAVE_CRUCE': llave,
+                        'ESTADO': estado,
+                        '¿CAMBIO?': hayCambio ? "SI" : "",
+                        'DETALLE_CAMBIOS': listaCambios.join(" | "),
+                        'HVP_DIR_ORIG': orig_dir,
+                        'HVP_NOMBRE_ORIG': orig_nom
+                    };
+                });
+
+                // Exportar
+                const ws = XLSX.utils.json_to_sheet(resultado);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Analisis Comparativo");
+                
+                // Hoja extra con HVP (Opcional, consume memoria si es muy grande)
+                const wsHVP = XLSX.utils.json_to_sheet(dataHVP);
+                XLSX.utils.book_append_sheet(wb, wsHVP, "HVP Original");
+
+                XLSX.writeFile(wb, "Reporte_Auditoria_Votacion.xlsx");
+                
+                statusDiv.innerText = "✅ ¡Listo! Archivo descargado exitosamente.";
+                statusDiv.className = "mt-4 text-center text-sm font-bold text-green-600";
+
+            } catch (error) {
+                console.error(error);
+                statusDiv.innerText = "❌ Error: " + error.message;
+                statusDiv.className = "mt-4 text-center text-sm font-bold text-red-600";
+            }
+        }
+    </script>
+</body>
+</html>
